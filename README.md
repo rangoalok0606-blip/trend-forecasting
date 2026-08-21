@@ -1,38 +1,51 @@
-# Trend Extrapolation Forecasting Tool (Agentic AI)
+# Trend Extrapolation Forecasting Tool (Agentic AI) — v2
 
 **Category:** Market Forecasting
 **Type:** Agentic AI — Research + Code Agent
-**Output:** Interactive trend extrapolation chart with auto-generated forecast commentary
+**Output:** Interactive multi-source trend forecast with auto-generated executive commentary
+
+## What's new in v2
+
+- **Sector → Category → Product** browsing (curated taxonomy) instead of free-typing a
+  keyword, plus a "type your own" escape hatch for anything not listed.
+- **Multi-source Composite Trend Index**, not just Google Trends:
+  - Google Trends (search interest) — weight 60%
+  - Wikipedia pageviews (article attention) — weight 25%
+  - GDELT news volume (media buzz) — weight 15%
+  - If a source is unavailable, the tool **automatically drops it and renormalizes**
+    the remaining weights — it never just breaks.
+- **Five forecasting models** back-tested and auto-selected (up from three):
+  linear regression, polynomial regression, Holt's exponential smoothing,
+  Holt-Winters seasonal smoothing, and ARIMA (auto order search via AIC).
+- **Forecast Confidence score (0–100)** — blends data-source coverage with model
+  back-test accuracy into one number a marketing audience can read at a glance.
+- **Three-tab layout** — Forecast / Data Sources / Methodology — so the tool reads
+  like an actual analyst report, not just a single chart.
 
 ## What it does
 
-You give the tool a product or category (e.g. *"electric scooter"*, *"protein powder"*,
-*"cryptocurrency"*). It then:
+You pick a product (via the dropdowns, or type your own). The agent then:
 
-1. **Data Retrieval Agent** — fetches historical Google search-interest data for that
-   keyword (via `pytrends`, the unofficial Google Trends API wrapper).
-2. **Forecasting Agent** — back-tests three simple trend-fitting techniques
-   (linear regression, polynomial regression, Holt's exponential smoothing) on the
-   historical data, automatically picks whichever fits best (lowest RMSE on a held-out
-   tail of the series), and extrapolates it forward for a chosen horizon with a
-   confidence band.
-3. Generates a **plain-English forecast commentary** — direction of the trend,
-   % change over the horizon, and a marketing-relevant takeaway — entirely
-   programmatically from the computed statistics.
-
-This is the "agentic" part: two distinct agent roles (retrieval + forecasting) chained
-together, each making its own decision (fallback data source; best-fit model) without
-you manually choosing them.
+1. **Data Retrieval Agent** — independently queries all three data sources for that
+   keyword, normalizes each to a 0–100 scale, and blends them into a single
+   Composite Trend Index. Each source's live/unavailable status is shown transparently.
+2. **Forecasting Agent** — back-tests all applicable trend models (some require
+   more historical data than others — see Methodology tab in-app), picks the
+   best fit by held-out RMSE, extrapolates it forward with a confidence band, and
+   computes a forecast confidence score.
+3. Generates an **executive-style forecast commentary** — via the Claude API by
+   default (falls back to a rule-based generator if no API key is set or the call fails).
 
 ## Files
 
 ```
 trend-forecaster/
 ├── app.py              # Streamlit UI — run this
-├── core.py             # DataRetrievalAgent + ForecastingAgent (the actual logic)
-├── requirements.txt    # dependencies
+├── core.py             # DataRetrievalAgent + ForecastingAgent
+├── taxonomy.py          # Sector > Category > Product dropdown data
+├── requirements.txt
 ├── .streamlit/config.toml
-└── sample_chart.png    # example output for your report
+└── README.md
 ```
 
 ## Run it locally
@@ -42,90 +55,43 @@ pip install -r requirements.txt
 streamlit run app.py
 ```
 
-Then open the local URL Streamlit prints (usually `http://localhost:8501`).
-
 ## Deploy on Streamlit Community Cloud (free)
 
-1. Create a new GitHub repo and push this whole `trend-forecaster/` folder to it
-   (make sure `app.py`, `core.py`, and `requirements.txt` are at the repo root, or
-   note the subfolder path).
-2. Go to **https://share.streamlit.io** and sign in with GitHub.
-3. Click **"New app"** → select your repo/branch → set **Main file path** to `app.py`.
-4. Click **Deploy**. Streamlit Cloud installs `requirements.txt` automatically and
-   gives you a public link (e.g. `https://your-app-name.streamlit.app`) — use that
-   link in your submission.
-
-### Setting up Claude-generated commentary
-
-The app uses the Claude API to write the forecast commentary (toggleable in the
-sidebar; falls back to rule-based commentary automatically if no key is set).
-
-**Locally:**
-```bash
-cp .streamlit/secrets.toml.example .streamlit/secrets.toml
-# edit .streamlit/secrets.toml and paste your real ANTHROPIC_API_KEY
-```
-
-**On Streamlit Cloud:**
-1. Open your deployed app → **Settings → Secrets**.
-2. Add:
+1. Push this folder to a GitHub repo (`app.py`, `core.py`, `taxonomy.py`,
+   `requirements.txt` at the root).
+2. Go to **https://share.streamlit.io** → sign in with GitHub.
+3. **New app** → select repo/branch → Main file path `app.py` → **Deploy**.
+4. (Optional, for Claude commentary) Under your app's **Settings → Secrets**, add:
    ```toml
    ANTHROPIC_API_KEY = "sk-ant-your-key-here"
    ```
-3. Save — the app redeploys automatically and picks it up via `st.secrets`.
 
-Get an API key at **https://console.anthropic.com** (requires setting up billing;
-a few cents covers many demo runs since each commentary call is short).
+## Notes on data source reliability
 
-## Important note on Google Trends reliability
+None of the three sources require an API key, which keeps the tool fully free to run —
+but none of them are official, rate-limit-free APIs either:
 
-`pytrends` scrapes Google Trends and is **not an official API** — Google frequently
-rate-limits or temporarily blocks repeated requests (HTTP 429), especially from cloud
-IPs like Streamlit Cloud's. To keep the tool always demoable:
+- **Google Trends** (`pytrends`) scrapes the Trends website and can be rate-limited,
+  especially from shared cloud IPs.
+- **Wikipedia** pageviews only exist for keywords that resolve to an actual Wikipedia
+  article — very generic or brand-specific product names sometimes won't match.
+- **GDELT** indexes global online news from 2017 onward; very niche/local products may
+  return little to no coverage.
 
-- The app **automatically falls back** to a realistic **synthetic demo series**
-  (seeded by the keyword, so results are consistent per keyword) if the live fetch
-  fails.
-- A **"Force demo mode"** toggle in the sidebar lets you show this deliberately —
-  useful for a live class demo where you don't want to risk a rate-limit mid-presentation.
-- The app clearly labels which data source was used (live vs. synthetic) so this is
-  never misrepresented.
+This is exactly why the tool treats data retrieval as **best-effort and additive**
+rather than all-or-nothing: whichever sources succeed get blended (with renormalized
+weights); if every source fails, a seeded synthetic series keeps the demo running.
+The app always tells you, honestly, which sources were actually used for a given run —
+this is a deliberate design choice to keep the tool trustworthy rather than making it
+look more "live" than it actually was for that query.
 
-If you want livelier demo reliability, you can also swap the data source for actual
-sales/shipment data (e.g. a CSV you already have) — `core.py`'s `DataRetrievalAgent`
-is written so you can add a `fetch_from_csv()` method alongside `fetch()` with minimal
-changes; the `ForecastingAgent` doesn't care where the `date`/`interest` columns came from.
+## For your report / viva
 
-## Methodology (for your report write-up)
-
-- **Historical data**: Google Trends relative search interest (0–100 index), weekly
-  granularity, configurable window (12 months / 5 years / all-time) and region.
-- **Model candidates**:
-  - *Linear regression* — captures a constant-rate trend.
-  - *Polynomial regression (degree 2)* — captures accelerating/decelerating trends.
-  - *Holt's exponential smoothing* — a classical trend-aware forecasting method that
-    weights recent observations more heavily.
-- **Model selection**: an 85/15 train/test split on the historical series; the agent
-  computes RMSE for each candidate on the held-out portion and selects the lowest.
-  This is a simple, transparent proxy for "which trend shape best matches this
-  category's recent behavior."
-- **Confidence band**: an ~80% band built from the residual standard deviation of the
-  chosen model, widened by √(steps ahead) to reflect growing uncertainty further into
-  the future — a standard, simple approach appropriate for this level of forecasting
-  (not a full statistical prediction interval, but directionally honest).
-- **Commentary generation**: by default, an actual **Claude API call** (model:
-  `claude-sonnet-5`) is given the computed stats — trend direction, % change,
-  short-term vs. long-term slope, model chosen — and writes a concise, marketing-
-  oriented commentary in plain English. If no API key is configured (or the call
-  fails for any reason, e.g. no internet), the agent falls back to a deterministic
-  rule-based commentary generator so the tool always produces a result.
-
-## Possible extensions (if you want to go further)
-
-- Add a second data source (e.g. sales CSV upload) and let the agent blend/compare
-  both signals.
-- Swap the rule-based commentary for an actual Claude API call that reasons over the
-  computed stats and writes richer commentary (would need an API key — ask if you
-  want this wired in).
-- Add seasonality decomposition (e.g. `statsmodels` STL) for categories with strong
-  seasonal patterns (e.g. "diwali gifts", "winter jackets").
+Good things to highlight:
+- The **agentic chaining**: retrieval agent's output (and its coverage) directly feeds
+  into the forecasting agent's confidence scoring — the two agents aren't independent,
+  they inform each other.
+- The **graceful degradation** design (renormalized weights, synthetic fallback) is a
+  realistic pattern used in production data pipelines, not just a toy simplification.
+- The **auto model selection via back-testing** means the tool doesn't assume one
+  trend shape fits every product category — it empirically picks per query.
