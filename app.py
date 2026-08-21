@@ -104,7 +104,8 @@ section[data-testid="stSidebar"] hr { border-color: #1E293B; }
     padding-top: 0.9rem; }
 
 /* ---- Main canvas ---- */
-.block-container { padding-top: 2rem; max-width: 1200px; }
+.block-container { padding-top: 5.5rem; max-width: 1200px; }
+header[data-testid="stHeader"] { background: rgba(248,250,252,0.85); backdrop-filter: blur(6px); }
 
 .report-eyebrow { font-family: 'JetBrains Mono', monospace; font-size: 0.78rem; color: var(--indigo);
     letter-spacing: 0.1em; text-transform: uppercase; font-weight: 600; margin-bottom: 0.2rem; }
