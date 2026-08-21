@@ -1,36 +1,32 @@
-# Trend Extrapolation Forecasting Tool (Agentic AI) — v2
+# Trend Extrapolation Forecasting Tool (Agentic AI) — v3
 
 **Category:** Market Forecasting
 **Type:** Agentic AI — Research + Code Agent
-**Output:** Interactive multi-source trend forecast with auto-generated executive commentary
+**Output:** Interactive multi-source trend forecast with a professional analyst-report UI
 
-## What's new in v2
+## What's new in v3
 
-- **Sector → Category → Product** browsing (curated taxonomy) instead of free-typing a
-  keyword, plus a "type your own" escape hatch for anything not listed.
-- **Multi-source Composite Trend Index**, not just Google Trends:
-  - Google Trends (search interest) — weight 60%
-  - Wikipedia pageviews (article attention) — weight 25%
-  - GDELT news volume (media buzz) — weight 15%
-  - If a source is unavailable, the tool **automatically drops it and renormalizes**
-    the remaining weights — it never just breaks.
-- **Five forecasting models** back-tested and auto-selected (up from three):
-  linear regression, polynomial regression, Holt's exponential smoothing,
-  Holt-Winters seasonal smoothing, and ARIMA (auto order search via AIC).
-- **Forecast Confidence score (0–100)** — blends data-source coverage with model
-  back-test accuracy into one number a marketing audience can read at a glance.
-- **Three-tab layout** — Forecast / Data Sources / Methodology — so the tool reads
-  like an actual analyst report, not just a single chart.
+- **Professional "command console" UI** — dark control-panel sidebar, light analyst-report
+  canvas, custom typography (Space Grotesk for headlines, Inter for body, JetBrains Mono
+  for all data figures), KPI cards, and a signal-bar confidence indicator — built to read
+  like a real market-intelligence tool (in the spirit of Semrush / Google Trends), not a
+  default Streamlit demo.
+- **4th data source: Reddit** conversation volume (public, keyless search endpoint) —
+  Composite Trend Index now blends Google Trends (50%), Wikipedia (20%), GDELT news (15%),
+  and Reddit (15%).
+- **Expanded taxonomy** — 16 sectors (up from 9), ~45 categories, 150+ curated products,
+  covering Fashion, Electronics, Automotive, Beauty, FMCG, Home, Finance, Health, Travel,
+  B2B/SaaS, Sports, Baby & Kids, Pet Care, Real Estate, Education, Jewellery, and Gaming.
 
 ## What it does
 
 You pick a product (via the dropdowns, or type your own). The agent then:
 
-1. **Data Retrieval Agent** — independently queries all three data sources for that
+1. **Data Retrieval Agent** — independently queries all four data sources for that
    keyword, normalizes each to a 0–100 scale, and blends them into a single
    Composite Trend Index. Each source's live/unavailable status is shown transparently.
 2. **Forecasting Agent** — back-tests all applicable trend models (some require
-   more historical data than others — see Methodology tab in-app), picks the
+   more historical data than others — see the in-app Methodology tab), picks the
    best fit by held-out RMSE, extrapolates it forward with a confidence band, and
    computes a forecast confidence score.
 3. Generates an **executive-style forecast commentary** — via the Claude API by
@@ -68,7 +64,7 @@ streamlit run app.py
 
 ## Notes on data source reliability
 
-None of the three sources require an API key, which keeps the tool fully free to run —
+None of the four sources require an API key, which keeps the tool fully free to run —
 but none of them are official, rate-limit-free APIs either:
 
 - **Google Trends** (`pytrends`) scrapes the Trends website and can be rate-limited,
@@ -77,6 +73,8 @@ but none of them are official, rate-limit-free APIs either:
   article — very generic or brand-specific product names sometimes won't match.
 - **GDELT** indexes global online news from 2017 onward; very niche/local products may
   return little to no coverage.
+- **Reddit**'s public search endpoint is unauthenticated and can be rate-limited or
+  return sparse results for very niche keywords.
 
 This is exactly why the tool treats data retrieval as **best-effort and additive**
 rather than all-or-nothing: whichever sources succeed get blended (with renormalized

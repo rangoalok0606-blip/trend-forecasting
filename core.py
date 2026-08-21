@@ -59,7 +59,7 @@ def _trends_timeframe(window_label: str) -> str:
     return "2016-01-01 " + datetime.today().strftime("%Y-%m-%d")
 
 
-DEFAULT_WEIGHTS = {"google_trends": 0.60, "wikipedia": 0.25, "gdelt_news": 0.15}
+DEFAULT_WEIGHTS = {"google_trends": 0.50, "wikipedia": 0.20, "gdelt_news": 0.15, "reddit": 0.15}
 
 
 # --------------------------------------------------------------------------
@@ -71,11 +71,11 @@ class DataRetrievalAgent:
 
     def fetch_multi_source(self, keyword: str, window_label: str = "Past 12 months",
                             geo: str = "IN", use_wikipedia: bool = True,
-                            use_gdelt: bool = True) -> dict:
+                            use_gdelt: bool = True, use_reddit: bool = True) -> dict:
         """
         Returns a dict with:
           - 'data': weekly-resampled DataFrame with columns
-                     [date, google_trends?, wikipedia?, gdelt_news?, composite]
+                     [date, google_trends?, wikipedia?, gdelt_news?, reddit?, composite]
                      (only the successfully-fetched source columns are present)
           - 'weights': dict of the renormalized weights actually used
           - 'status': dict[source_name -> 'live' | 'unavailable' | 'skipped']
@@ -117,6 +117,17 @@ class DataRetrievalAgent:
                 status["gdelt_news"] = "unavailable"
         else:
             status["gdelt_news"] = "skipped"
+
+        # --- Reddit conversation volume ---
+        if use_reddit:
+            try:
+                rd = self._fetch_reddit_mentions(keyword, start_date, end_date)
+                series["reddit"] = rd
+                status["reddit"] = "live"
+            except Exception:
+                status["reddit"] = "unavailable"
+        else:
+            status["reddit"] = "skipped"
 
         if not series:
             synth = self._synthetic_series(keyword, window_days)
@@ -204,6 +215,36 @@ class DataRetrievalAgent:
         s = df.set_index("date")["value"].astype(float)
         s.name = "gdelt_news"
         return s
+
+    @staticmethod
+    def _fetch_reddit_mentions(keyword: str, start_date: datetime, end_date: datetime) -> pd.Series:
+        """
+        Weekly Reddit post-mention volume for the keyword, via Reddit's public
+        (keyless) search JSON endpoint. This is a lightweight proxy for social
+        conversation volume. Reddit enforces rate limits and expects a
+        descriptive User-Agent; we fetch up to 100 recent matching posts and
+        bucket them by week using their creation timestamp.
+        """
+        url = "https://www.reddit.com/search.json"
+        params = {"q": keyword, "sort": "new", "limit": 100, "t": "year"}
+        r = requests.get(url, params=params, timeout=10, headers={"User-Agent": USER_AGENT})
+        r.raise_for_status()
+        posts = r.json().get("data", {}).get("children", [])
+        if not posts:
+            raise ValueError("No Reddit posts found")
+
+        timestamps = [p["data"]["created_utc"] for p in posts if "data" in p and "created_utc" in p["data"]]
+        if not timestamps:
+            raise ValueError("No usable Reddit timestamps")
+
+        df = pd.DataFrame({"date": pd.to_datetime(timestamps, unit="s")})
+        df = df[(df["date"] >= start_date) & (df["date"] <= end_date)]
+        if df.empty:
+            raise ValueError("No Reddit posts within the selected window")
+
+        weekly_counts = df.set_index("date").resample("W").size()
+        weekly_counts.name = "reddit"
+        return weekly_counts
 
     @staticmethod
     def _build_composite(series: dict) -> tuple[pd.DataFrame, dict]:
